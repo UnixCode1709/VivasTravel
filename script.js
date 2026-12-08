@@ -216,6 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const response = await result.json();
                     if (!result.ok || response.accepted !== true) throw new Error(response.message || 'Не удалось принять заявку.');
                     bookingForm.reset();
+                    if (response.nextRequestId) bookingForm.querySelector('[name="request_id"]').value = response.nextRequestId;
                     status.textContent = 'Заявка принята. Номер: ' + response.reference;
                 } catch (error) {
                     status.textContent = 'Не удалось подтвердить приём заявки. Напишите на vivastravel@mail.ru или попробуйте ещё раз.';

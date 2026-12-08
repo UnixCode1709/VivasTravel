@@ -1,0 +1,4 @@
+/release/
+/tools/
+__pycache__/
+*.log

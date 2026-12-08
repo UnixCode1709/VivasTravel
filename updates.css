@@ -106,3 +106,4 @@ button:disabled { cursor:not-allowed; opacity:.5; }
 .footer .social-links .text-button:hover, .footer .social-links .text-button:focus-visible { color:#fff; background:#176360; }
 .country-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px 24px; list-style:none; padding:0; }
 .country-list a { color:var(--text-dark); text-decoration:underline; text-underline-offset:4px; }
+.form-trap { position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden; }
