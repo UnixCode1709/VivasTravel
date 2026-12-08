@@ -58,7 +58,8 @@ for path in sorted(ROOT.glob('*.html')):
             fields[next(reversed(fields))]['downloads'] = downloads
         for node in doc.xpath('//main//img'): field(node, 'Фотография', 'image', 'src')
         for node in doc.xpath('//main//section[contains(@class,"detail-section")]//p | //main//section[contains(@class,"detail-section")]//li[not(.//a)] | //main//*[@id="about"]//p | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//p | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//h3/a | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//h3[not(a)] | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//*[contains(concat(" ",normalize-space(@class)," ")," price-value ")]'):
-            if not node.xpath('.//*[contains(text(),"@@FIELD_")]'): field(node, 'Текст страницы', 'area')
+            if '@@FIELD_' not in ''.join(node.itertext()) and not node.xpath('.//a'):
+                field(node, 'Текст страницы', 'area')
     catalog[path.stem] = dict(title=' '.join(title) or ('Главная' if path.stem=='index' else path.stem), fields=fields)
     # Forms and analytics are enabled at request time, after host configuration.
     source = '<!doctype html>\n' + etree.tostring(doc, method='html', encoding='unicode')

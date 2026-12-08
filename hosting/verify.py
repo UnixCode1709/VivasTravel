@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='vivas-test-') as tmp:
         for path in root.glob('*.html'):
             code,rendered=request(path.name)
             assert code==200 and '@@FIELD_' not in rendered,path.name
-        assert request('private/config.php')[0]==404
+        assert request('private/config.php')[0]==403
         assert 'action="application.php"' in page and 'Подготовить письмо</button>' not in page
         assert 'Проверьте его и нажмите' not in page
         csrf=field(page,'csrf'); nonce=field(page,'request_id')
