@@ -7,11 +7,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const mobileNav = document.querySelector('.mobile-nav');
     const mobileNavLinks = document.querySelectorAll('.mobile-nav-link');
 
-    const toggleMobileMenu = () => {
-        mobileMenuBtn.classList.toggle('active');
-        mobileNav.classList.toggle('active');
-        document.body.style.overflow = mobileNav.classList.contains('active') ? 'hidden' : '';
+    const setMobileMenu = (open) => {
+        if (!mobileMenuBtn || !mobileNav) return;
+        mobileMenuBtn.classList.toggle('active', open);
+        mobileNav.classList.toggle('active', open);
+        mobileMenuBtn.setAttribute('aria-expanded', String(open));
+        mobileMenuBtn.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
+        mobileNav.inert = !open;
+        document.body.style.overflow = open || document.querySelector('.modal.active') ? 'hidden' : '';
     };
+    const toggleMobileMenu = () => setMobileMenu(!mobileNav?.classList.contains('active'));
+    setMobileMenu(false);
+    if (mobileNav && mobileMenuBtn) {
+        mobileNav.id ||= 'mobileNav';
+        mobileMenuBtn.setAttribute('aria-controls', mobileNav.id);
+    }
+    document.addEventListener('click', event => {
+        if (mobileNav?.classList.contains('active') && !mobileNav.contains(event.target) && !mobileMenuBtn.contains(event.target)) setMobileMenu(false);
+    });
+    window.matchMedia('(min-width: 769px)').addEventListener('change', event => {
+        if (event.matches) setMobileMenu(false);
+    });
 
     mobileMenuBtn?.addEventListener('click', toggleMobileMenu);
 
@@ -108,31 +124,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const userDirectionInput = document.getElementById('userDirection');
 
     // Open Modal Function
+    const modalFocus = new WeakMap();
     const openModal = (modalElement) => {
         if (!modalElement) return;
+        const previousFocus = mobileNav?.contains(document.activeElement) ? mobileMenuBtn : document.activeElement;
+        setMobileMenu(false);
+        modalFocus.set(modalElement, previousFocus);
         modalElement.classList.add('active');
         modalElement.setAttribute('role', 'dialog');
         modalElement.setAttribute('aria-modal', 'true');
-        modalElement.dataset.previousFocus = document.activeElement?.id || '';
+        const title = modalElement.querySelector('.modal-title');
+        if (title) { title.id ||= modalElement.id + 'Title'; modalElement.setAttribute('aria-labelledby', title.id); }
         modalElement.querySelector('button, a, input')?.focus();
         document.body.style.overflow = 'hidden';
     };
 
     // Close Modal Function
     const closeModal = (modalElement) => {
-        if (!modalElement) return;
+        if (!modalElement?.classList.contains('active')) return;
         modalElement.classList.remove('active');
         // Only restore scroll if no other modal is active
         const anyActive = Array.from(modals).some(m => m.classList.contains('active') && m !== modalElement);
         if (!anyActive) {
-            document.body.style.overflow = '';
+            document.body.style.overflow = mobileNav?.classList.contains('active') ? 'hidden' : '';
+            const previousFocus = modalFocus.get(modalElement);
+            if (previousFocus?.isConnected && previousFocus.offsetParent !== null) previousFocus.focus();
         }
     };
 
     document.addEventListener('keydown', (event) => {
         const active = document.querySelector('.modal.active');
-        if (!active) return;
-        if (event.key === 'Escape') { closeModal(active); document.querySelector('.booking-trigger, .contact-trigger')?.focus(); }
+        if (!active) {
+            if (event.key === 'Escape' && mobileNav?.classList.contains('active')) { setMobileMenu(false); mobileMenuBtn?.focus(); }
+            return;
+        }
+        if (event.key === 'Escape') { event.preventDefault(); closeModal(active); return; }
         if (event.key === 'Tab') {
             const nodes = [...active.querySelectorAll('button:not([disabled]), a[href], input:not([type="hidden"]), textarea')].filter(el => el.offsetParent !== null);
             const first = nodes[0], last = nodes[nodes.length - 1];
@@ -168,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Set form inputs
             formDirectionInput.value = direction;
             userDirectionInput.value = direction;
+            document.getElementById('formStatus')?.replaceChildren();
             
             // Close other modals if open (e.g. Help modal)
             modals.forEach(m => {
@@ -251,13 +278,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const isActive = item.classList.contains('active');
             
             // Close all items
-            faqItems.forEach(i => i.classList.remove('active'));
+            faqItems.forEach(i => {
+                i.classList.remove('active');
+                i.querySelector('.faq-trigger')?.setAttribute('aria-expanded', 'false');
+            });
             
             // Open clicked item if it was closed
             if (!isActive) {
                 item.classList.add('active');
             }
+            trigger.setAttribute('aria-expanded', String(!isActive));
         });
+        trigger.setAttribute('aria-expanded', String(item.classList.contains('active')));
     });
 
     /* ==========================================================================
