@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='vivas-test-') as tmp:
     base=f'http://127.0.0.1:{port}/'
     # Mail may only contact a closed loopback port, never a real recipient.
     log=open(Path(tmp)/'server.log','w')
-    server=subprocess.Popen([str(php),'-d','SMTP=127.0.0.1','-d','smtp_port=1','-S',f'127.0.0.1:{port}',str(root/'hosting/local-router.php')],cwd=docs,stdout=log,stderr=log)
+    server=subprocess.Popen([str(php),'-d','SMTP=127.0.0.1','-d','smtp_port=1','-d',f'session.save_path={tmp}','-d',f'upload_tmp_dir={tmp}','-S',f'127.0.0.1:{port}',str(root/'hosting/local-router.php')],cwd=docs,stdout=log,stderr=log)
     opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     def request(path, data=None, headers=None):
         if isinstance(data,dict): data=urllib.parse.urlencode(data).encode()
@@ -96,6 +96,10 @@ with tempfile.TemporaryDirectory(prefix='vivas-test-') as tmp:
         rev=field(saved,'revision')
         rendered=request('italy.html')[1]; assert '9 999 ₽' in rendered and '&lt;script&gt;' in rendered
         assert '9 999 ₽' in request('schengen.html')[1]
+        # A following full country catalogue must not change another card's price.
+        schengen_doc=html.fromstring(request('schengen.html')[1])
+        hungary_card=schengen_doc.xpath('//*[contains(concat(" ",normalize-space(@class)," ")," visa-card ")][.//h3/a[@href="hungary.html"]]')[0]
+        assert '9 999 ₽' not in hungary_card.text_content()
         # A document edit must retain questionnaire downloads.
         docskey=next(k for k,v in fields.items() if v['label']=='Документы и условия')
         values[docskey]='Паспорт\n\nФотография'

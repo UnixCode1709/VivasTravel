@@ -5,7 +5,8 @@ return [
     'applications_enabled' => false,
     'notification_to' => 'vivastravel@mail.ru',
     'notification_from' => '',
-    // Set an agreed retention period before enabling applications.
-    'retention_days' => 0,
+    // Inna approved one year after closing an application.
+    'retention_days' => 365,
+    'retention_basis' => 'closed',
     'metrika_id' => '',
 ];

@@ -69,10 +69,11 @@ function render_page(string $slug, array $catalog): string {
     $source=strtr((string)file_get_contents(PRIVATE_ROOT.'/templates/'.$slug.'.html'),$tokens);
     // Keep overview price cards in sync with edited country prices.
     $source=preg_replace_callback('~(<div class="visa-card\b.*?)(?=<div class="visa-card|</main>)~s', function($m) use($catalog,$changes) {
-        foreach ($catalog as $country=>$page) {
-            if (!str_contains($m[0], 'href="'.$country.'.html"')) continue;
-            foreach ($page['fields'] as $token=>$field) if ($field['label']==='Цена' && isset($changes[$country][$token])) return preg_replace_callback('~(<strong>Стоимость:</strong>)\s*[^<]+~',fn($a)=>$a[1].' '.e($changes[$country][$token]),$m[0]);
-        }
+        // Only the card's first destination link identifies its country. The final
+        // card can be followed by the complete catalogue, which links to all countries.
+        if (!preg_match('~href="([a-z-]+)\.html"~',$m[0],$destination)) return $m[0];
+        $country=$destination[1];
+        foreach ($catalog[$country]['fields'] ?? [] as $token=>$field) if ($field['label']==='Цена' && isset($changes[$country][$token])) return preg_replace_callback('~(<strong>Стоимость:</strong>)\s*[^<]+~',fn($a)=>$a[1].' '.e($changes[$country][$token]),$m[0]);
         return $m[0];
     },$source);
     if (applications_live()) {

@@ -56,10 +56,16 @@ for path in sorted(ROOT.glob('*.html')):
             downloads = ''.join(etree.tostring(a, method='html', encoding='unicode') for a in node.xpath('.//a[starts-with(@href,"documents/")]'))
             field(node, 'Документы и условия', 'area')
             fields[next(reversed(fields))]['downloads'] = downloads
-        for node in doc.xpath('//main//img'): field(node, 'Фотография', 'image', 'src')
+        page_images=doc.xpath('//main//img[not(@alt="")]')
+        # World had no photos before this release. Append its new fields after
+        # existing text IDs so saved edits keep their original meaning.
+        if path.stem!='world':
+            for node in page_images: field(node, 'Фотография', 'image', 'src')
         for node in doc.xpath('//main//section[contains(@class,"detail-section")]//p | //main//section[contains(@class,"detail-section")]//li[not(.//a)] | //main//*[@id="about"]//p | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//p | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//h3/a | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//h3[not(a)] | //main//*[contains(concat(" ",normalize-space(@class)," ")," tour-card ")]//*[contains(concat(" ",normalize-space(@class)," ")," price-value ")]'):
             if '@@FIELD_' not in ''.join(node.itertext()) and not node.xpath('.//a'):
                 field(node, 'Текст страницы', 'area')
+        if path.stem=='world':
+            for node in page_images: field(node, 'Фотография', 'image', 'src')
     catalog[path.stem] = dict(title=' '.join(title) or ('Главная' if path.stem=='index' else path.stem), fields=fields)
     # Forms and analytics are enabled at request time, after host configuration.
     source = '<!doctype html>\n' + etree.tostring(doc, method='html', encoding='unicode')

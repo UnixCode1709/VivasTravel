@@ -19,6 +19,21 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             if (!password_verify(input('password',1000),cfg()['admin_password_hash'])) throw new InvalidArgumentException('Неверный пароль.');
             session_regenerate_id(true); $_SESSION['admin_until']=time()+3600; unset($_SESSION['csrf']);
         } elseif ($action==='logout' && admin_ok()) { $_SESSION=[]; session_destroy(); }
+        elseif (in_array($action,['close-request','reopen-request'],true) && admin_ok() && $inbox) {
+            $reference=input('reference',12);
+            locked('applications',function() use($reference,$action) {
+                $rows=read_json('applications.json'); $found=false;
+                foreach($rows as &$row) if(hash_equals($row['reference'],$reference)) {
+                    if($action==='close-request') $row['closed_at'] ??= gmdate('c');
+                    else unset($row['closed_at']);
+                    $found=true; break;
+                }
+                unset($row);
+                if(!$found) throw new InvalidArgumentException('Заявка не найдена.');
+                write_json('applications.json',$rows);
+            });
+            $saved=true;
+        }
         elseif ($action==='save' && admin_ok() && !$inbox) {
             $updates=[];
             foreach ($catalog[$page]['fields'] as $token=>$field) {
@@ -48,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
 <?php if($error): ?><p role="alert" class="error"><?=e($error)?></p><?php endif ?>
 <?php if(!admin_ok()): ?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="login"><label for="password">Пароль</label><input id="password" name="password" type="password" autocomplete="current-password" required><button>Войти</button></form>
 <?php else: ?><nav><a href="editor.php">Страницы</a> <a href="editor.php?view=inbox">Входящие заявки</a></nav><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form>
-<?php if($inbox): ?><h2>Входящие заявки</h2><?php foreach(array_reverse(read_json('applications.json')) as $row): ?><article><h3>№ <?=e($row['reference'])?></h3><?php foreach(['created'=>'Получена','name'=>'Имя','phone'=>'Телефон','email'=>'Почта','direction'=>'Направление','message'=>'Комментарий'] as $key=>$label): ?><p><strong><?=e($label)?></strong> <?=nl2br(e($row[$key]))?></p><?php endforeach ?></article><?php endforeach ?>
+<?php if($inbox): ?><h2>Входящие заявки</h2><p>Закрытые обращения хранятся ещё один год. Пока обращение в работе, срок хранения после закрытия не отсчитывается.</p><?php if($saved): ?><p role="status">Статус заявки сохранён.</p><?php endif ?><?php $rows=read_json('applications.json'); if(!$rows): ?><p>Новых заявок пока нет.</p><?php endif; foreach(array_reverse($rows) as $row): ?><article><h3>№ <?=e($row['reference'])?></h3><?php foreach(['created'=>'Получена','name'=>'Имя','phone'=>'Телефон','email'=>'Почта','direction'=>'Направление','message'=>'Комментарий'] as $key=>$label): ?><p><strong><?=e($label)?></strong> <?=nl2br(e($row[$key]))?></p><?php endforeach ?><p><strong>Статус:</strong> <?=empty($row['closed_at'])?'В работе':'Закрыта '.e($row['closed_at'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="reference" value="<?=e($row['reference'])?>"><input type="hidden" name="action" value="<?=empty($row['closed_at'])?'close-request':'reopen-request'?>"><button><?=empty($row['closed_at'])?'Закрыть обращение':'Вернуть в работу'?></button></form></article><?php endforeach ?>
 <?php else: ?><div class="layout"><aside><ul><?php foreach($catalog as $slug=>$item): ?><li><a href="?page=<?=e($slug)?>"><?=e($item['title'])?></a></li><?php endforeach ?></ul></aside><section><h2><?=e($catalog[$page]['title'])?></h2><p>Тексты вводите обычным текстом. Абзацы разделяйте пустой строкой. Опросники сохраняются при изменении списка документов.</p>
 <?php if($saved): ?><p role="status">Сохранено.</p><?php endif ?><a href="<?=e($page)?>.html" target="_blank" rel="noopener">Посмотреть страницу</a>
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="save">

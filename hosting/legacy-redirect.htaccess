@@ -1,0 +1,5 @@
+# Prepend to the old site's existing .htaccess after backing it up outside docs.
+# Applies only to the old domain; files, other sites and mail are preserved.
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^(www\.)?vivastravel\.ru$ [NC]
+RewriteRule ^ https://vivas-travel.ru/ [R=301,L]
