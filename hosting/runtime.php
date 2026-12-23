@@ -57,7 +57,48 @@ function applications_live(): bool {
     $c=cfg();
     return secured() && !empty($c['applications_enabled']) && !empty($c['admin_password_hash']) && ($c['retention_days'] ?? 0)>0 && filter_var($c['notification_from'] ?? '',FILTER_VALIDATE_EMAIL) && filter_var($c['notification_to'] ?? '',FILTER_VALIDATE_EMAIL) && preg_match('~^https://[a-z0-9.-]+/?$~iD',$c['public_url'] ?? '');
 }
-function field_html(array $field, string $value): string {
+// Build markup from a limited tree. Never trust HTML sent by a browser.
+function rich_html(array $nodes, bool $blocks=true, int $depth=0): string {
+    if ($depth>32 || !array_is_list($nodes)) throw new InvalidArgumentException('Слишком сложное форматирование.');
+    $html='';
+    foreach ($nodes as $node) {
+        if (is_string($node)) { $html.=e($node); continue; }
+        if (!is_array($node) || !is_string($node[0] ?? null)) throw new InvalidArgumentException('Ошибка формата текста.');
+        $tag=$node[0];
+        $attr=is_string($node[1] ?? null) ? $node[1] : '';
+        if ($tag==='br') { $html.='<br>'; continue; }
+        if ($tag==='img') {
+            if (!preg_match('~^uploads/[a-f0-9]{32}\.(jpg|png|webp)$~D',$attr)) throw new InvalidArgumentException('Повторите загрузку фотографии.');
+            $html.='<img loading="lazy" style="display:block;max-width:100%;height:auto;margin:1em auto" src="'.$attr.'" alt="'.e((string)($node[2] ?? '')).'">';
+            continue;
+        }
+        $children=rich_html($node[2] ?? [],$blocks,$depth+1);
+        $attrs='';
+        if ($tag==='a') {
+            if (!filter_var($attr,FILTER_VALIDATE_URL) || !preg_match('~^https?://~i',$attr)) throw new InvalidArgumentException('Укажите ссылку с https:// или http://');
+            $attrs=' href="'.e($attr).'" rel="noopener noreferrer"';
+        } elseif ($tag==='font') {
+            if (preg_match('/^#[a-f0-9]{6}$/iD',$attr)) $attrs=' color="'.$attr.'"';
+            elseif (preg_match('/^[1-7]$/D',$attr)) $attrs=' size="'.$attr.'"';
+        } elseif (in_array($tag,['h2','h3','p','div','ul','ol','li'],true)) {
+            if (!$blocks) {
+                $style=match($tag) {
+                    'h2'=>'font-size:1.55em;font-weight:700','h3'=>'font-size:1.25em;font-weight:700',
+                    'ol'=>'list-style-type:decimal;padding-left:1.6em','ul'=>'list-style-type:disc;padding-left:1.6em',
+                    'li'=>'display:list-item;list-style-type:inherit',default=>''
+                };
+                $attrs=' data-block="'.$tag.'" style="display:block;'.$style.'"';
+                $tag='span';
+            }
+        } elseif (!in_array($tag,['b','strong','i','em','u','s'],true)) {
+            throw new InvalidArgumentException('Неизвестное форматирование.');
+        }
+        $html.='<'.$tag.$attrs.'>'.$children.'</'.$tag.'>';
+    }
+    return $html;
+}
+function field_html(array $field, string|array $value): string {
+    if (is_array($value) && $field['kind']==='area') return rich_html($value['rich'],!empty($field['paragraphs'])).($field['downloads'] ?? '');
     if ($field['kind']==='area') return (!empty($field['paragraphs']) ? implode('',array_map(fn($p)=>'<p>'.nl2br(e($p)).'</p>', preg_split('/\n\s*\n/', $value))) : nl2br(e($value))) . ($field['downloads'] ?? '');
     return e($value);
 }
