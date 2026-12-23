@@ -1,4 +1,22 @@
 'use strict';
+const rail = document.querySelector('#rail');
+document.querySelector('.menu').onclick = () => rail.classList.toggle('open');
+document.addEventListener('click',e=>{
+    if (!e.target.closest('#rail,.menu')) rail.classList.remove('open');
+});
+document.addEventListener('keydown',e=>{ if (e.key==='Escape') rail.classList.remove('open'); });
+const search = document.querySelector('#search');
+search.oninput = () => {
+    let heading;
+    for (const row of rail.querySelectorAll('li')) {
+        if (row.querySelector('h3')) { heading=row; row.hidden=true; continue; }
+        row.hidden=!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+        if (!row.hidden) heading.hidden=false;
+    }
+};
+rail.querySelector('li .current')?.scrollIntoView({block:'nearest'});
+if (document.querySelector('#publish')) setupEditor();
+function setupEditor() {
 const save = document.querySelector('#publish');
 const form = save.form;
 const preview = document.querySelector('#preview');
@@ -56,6 +74,34 @@ function ask(title,initial='') {
         input.focus();
     });
 }
+const icons = {
+    '• Список':'M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1',
+    '1. Список':'M9 6h12M9 12h12M9 18h12M3 5l1-1v5M3 9h2M2 15q2-3 3 0l-3 4h4',
+    'Ссылка':'M10 14l4-4M7 11l-2 2a4.24 4.24 0 0 0 6 6l2-2M11 7l2-2a4.24 4.24 0 0 1 6 6l-2 2',
+    'Убрать ссылку':'M3 3l18 18M7 11l-2 2a4.24 4.24 0 0 0 6 6l2-2M11 7l2-2a4.24 4.24 0 0 1 6 6l-2 2',
+    'Фото':'M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8 8h1',
+    'Очистить стиль':'M4 5h14M11 5l-4 14M13 14l6 6M19 14l-6 6',
+    '↶':'M9 5l-5 5 5 5M4 10h10q6 0 6 8',
+    '↷':'M15 5l5 5-5 5M20 10H10q-6 0-6 8'
+};
+const state=document.querySelector('#state');
+form.addEventListener('input',()=>{state.textContent='Есть изменения';});
+const photos=element('div');
+photos.className='photos';
+for (const input of form.querySelectorAll('input[type=file]')) {
+    const img=input.previousElementSibling, label=img.previousElementSibling;
+    label.className='photo';
+    const caption=element('span','Заменить фото '+(photos.childElementCount+1));
+    label.replaceChildren(img,caption,input);
+    photos.append(label);
+    input.onchange=()=>{
+        if (!input.files.length) return;
+        if (input.files[0].size>5000000) {input.value='';return alert('Выберите фото до 5 МБ');}
+        img.src=URL.createObjectURL(input.files[0]);
+        caption.textContent='Выбрать другое фото';
+    };
+}
+if (photos.childElementCount) form.append(element('h3','Фотографии'),photos);
 let busy = false;
 for (const box of fields) {
     const hidden = box.previousElementSibling;
@@ -64,7 +110,10 @@ for (const box of fields) {
     bar.className = 'tools';
     bar.setAttribute('role','group');
     bar.setAttribute('aria-label','Форматирование');
-    box.before(bar);
+    const wrap=element('div');
+    wrap.className='rich';
+    box.before(wrap);
+    wrap.append(bar,box);
     box.contentEditable = 'true';
     let range;
     function remember() {
@@ -86,6 +135,10 @@ for (const box of fields) {
     }
     function button(text,title,fn) {
         const b = element('button',text);
+        if (icons[text]) {
+            b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[text]+'"/></svg>';
+            if (text==='Фото') b.append('Фото');
+        }
         b.type = 'button';
         b.title = title;
         b.setAttribute('aria-label',title);
@@ -190,7 +243,7 @@ preview.onclick = () => {
             copy.contentEditable = 'false';
             section.append(copy);
         } else if (field.type === 'file') {
-            const photo = field.previousElementSibling.cloneNode();
+            const photo = label.querySelector('img').cloneNode();
             if (field.files.length) {
                 photo.src = URL.createObjectURL(field.files[0]);
                 urls.push(photo.src);
@@ -200,3 +253,4 @@ preview.onclick = () => {
     }
     review.showModal();
 };
+}
